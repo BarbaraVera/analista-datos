@@ -1,0 +1,65 @@
+[project]
+name = "analista-datos-ia"
+version = "0.1.0"
+description = "Asistente que traduce preguntas de negocio a SQL con LangGraph, RAG y FastAPI"
+readme = "../README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic-settings>=2.4",
+    "psycopg[binary]>=3.2",
+    "langchain>=1.5.2",
+    "langchain-openai>=1.8.7",
+    "langchain-anthropic>=1.9.0",
+    "pyyaml>=6.0.4",
+    "langgraph>=1.2.25",
+    "sqlglot>=30.38.0",
+    "langgraph-checkpoint-postgres>=3.2.1",
+    "psycopg-pool>=3.3.3",
+    "alembic>=1.20.1",
+    "sqlalchemy>=2.1.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "kagglehub>=0.3",
+    "httpx2>=2.18.0",
+    "types-pyyaml>=6.0.12.20261206",
+    "altair>=6.4.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "integration: necesita la base de datos de Docker en marcha",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+# Los scripts construyen SQL con nombres de tabla fijos definidos en el propio script.
+"scripts/**" = ["S608"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["app", "scripts", "tests", "evals"]
+
+[[tool.mypy.overrides]]
+module = ["kagglehub", "kagglehub.*"]
+ignore_missing_imports = true

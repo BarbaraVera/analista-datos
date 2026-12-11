@@ -1,0 +1,82 @@
+# Evaluación de la fase 4.
+#
+# followups: conversaciones de varios turnos. Se puntúa el ÚLTIMO turno comparando su resultado
+#            con el SQL de referencia (misma comparación que dataset.yaml). Sin aclaraciones.
+# ambiguous: preguntas que admiten interpretaciones con cifras muy distintas y que el glosario
+#            no resuelve. Se puntúa si el agente PIDE aclaración en lugar de suponer.
+#
+# La otra cara (aclaraciones innecesarias) se mide con dataset.yaml y la opción --clarify.
+
+followups:
+  - id: c01
+    turns: ["¿Cuántos pedidos hubo en 2017?", "¿Y en 2018?"]
+    sql: >-
+      SELECT count(*) FROM olist.orders
+      WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2019-01-01'
+
+  - id: c02
+    turns: ["¿Cuáles fueron las ventas de 2017?", "¿Y por trimestre? Devuelve el número de trimestre."]
+    sql: >-
+      SELECT extract(quarter FROM o.order_purchase_timestamp)::int AS trimestre, sum(oi.price)
+      FROM olist.orders o JOIN olist.order_items oi ON oi.order_id = o.order_id
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01'
+      GROUP BY 1
+
+  - id: c03
+    turns: ["¿Cuántos clientes únicos hay en el estado de SP?", "¿Y en RJ?"]
+    sql: SELECT count(DISTINCT customer_unique_id) FROM olist.customers WHERE customer_state = 'RJ'
+
+  - id: c04
+    turns: ["¿Cuál es el puntaje medio de las reseñas?", "¿Y solo de los pedidos tardíos?"]
+    sql: >-
+      SELECT avg(r.review_score) FROM olist.order_reviews r
+      JOIN olist.orders o ON o.order_id = r.order_id
+      WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL
+        AND o.order_delivered_customer_date > o.order_estimated_delivery_date
+
+  - id: c05
+    turns: ["¿Cuántos pedidos se pagaron con boleto?", "¿Y con tarjeta de crédito?"]
+    sql: >-
+      SELECT count(DISTINCT order_id) FROM olist.order_payments WHERE payment_type = 'credit_card'
+
+  - id: c06
+    turns:
+      - Muéstrame las ventas de cada mes de 2017, con el número de mes.
+      - Ahora solo de la categoría health_beauty.
+    sql: >-
+      SELECT extract(month FROM o.order_purchase_timestamp)::int AS mes, sum(oi.price)
+      FROM olist.orders o
+      JOIN olist.order_items oi ON oi.order_id = o.order_id
+      JOIN olist.products p ON p.product_id = oi.product_id
+      JOIN olist.product_category_translation t ON t.product_category_name = p.product_category_name
+      WHERE o.order_status = 'delivered' AND t.product_category_name_english = 'health_beauty'
+        AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01'
+      GROUP BY 1
+
+  - id: c07
+    turns: ["¿Cuál es el tiempo medio de entrega en días?", "¿Y para clientes del estado AM?"]
+    sql: >-
+      SELECT avg(extract(epoch FROM o.order_delivered_customer_date - o.order_purchase_timestamp) / 86400)
+      FROM olist.orders o JOIN olist.customers c ON c.customer_id = o.customer_id
+      WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL
+        AND c.customer_state = 'AM'
+
+  - id: c08
+    turns: ["¿Cuántos vendedores hay en el estado de SP?", "¿Cuál de ellos tiene más ventas?"]
+    sql: >-
+      SELECT oi.seller_id FROM olist.order_items oi
+      JOIN olist.orders o ON o.order_id = oi.order_id
+      JOIN olist.sellers s ON s.seller_id = oi.seller_id
+      WHERE o.order_status = 'delivered' AND s.seller_state = 'SP'
+      GROUP BY 1 ORDER BY sum(oi.price) DESC LIMIT 1
+
+ambiguous:
+  - {id: a01, question: "¿Cuál es el mejor vendedor?"}
+  - {id: a02, question: "¿Qué clientes son los más valiosos?"}
+  - {id: a03, question: "¿Cuál es el peor estado?"}
+  - {id: a04, question: "Compara 2017 con 2018."}
+  - {id: a05, question: "¿Cómo va el negocio?"}
+  - {id: a06, question: "¿Qué producto es el más importante?"}
+  - {id: a07, question: "¿Qué tal funcionan los vendedores?"}
+  - {id: a08, question: "¿Cuál es la mejor categoría?"}

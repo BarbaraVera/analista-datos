@@ -1,0 +1,29 @@
+# Secretos: nunca se suben
+.env
+.env.*
+!.env.example
+
+# Datos descargados (Olist se descarga con el script de carga)
+data/
+*.csv
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node (frontend)
+node_modules/
+dist/
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

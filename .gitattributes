@@ -1,0 +1,5 @@
+# Normaliza finales de línea. Los scripts que corren dentro de Linux (Docker, CI)
+# deben tener LF aunque se editen en Windows, o bash falla con "\r: command not found".
+* text=auto
+*.sh text eol=lf
+*.sql text eol=lf

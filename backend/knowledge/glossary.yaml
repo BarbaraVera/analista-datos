@@ -1,0 +1,83 @@
+# Glosario de negocio: definiciones que el agente DEBE aplicar.
+# Cada término se recupera por similitud con la pregunta (RAG), así que conviene listar sinónimos.
+
+terms:
+  - term: ventas
+    synonyms: [ingresos, facturación, revenue, sales, vendido, cuánto se vendió]
+    definition: Suma de order_items.price (sin flete) de los pedidos con order_status = 'delivered'. El periodo se toma de orders.order_purchase_timestamp.
+    sql: SUM(oi.price) ... WHERE o.order_status = 'delivered'
+
+  - term: ticket medio
+    synonyms: [ticket promedio, valor medio del pedido, average order value, AOV, gasto medio por pedido]
+    definition: Ventas del periodo divididas entre el número de pedidos entregados del periodo.
+    sql: SUM(oi.price) / COUNT(DISTINCT o.order_id) ... WHERE o.order_status = 'delivered'
+
+  - term: pedidos
+    synonyms: [número de pedidos, órdenes, compras, orders]
+    definition: Filas de orders, en cualquier estado, salvo que la pregunta hable de ventas o pedidos entregados. Se cuentan con COUNT(*) o COUNT(DISTINCT order_id) al unir con ítems.
+
+  - term: último mes
+    synonyms: [mes pasado, el mes anterior, last month, este último mes]
+    definition: El mes calendario anterior al mes de la compra más reciente del dataset (septiembre de 2018). Nunca uses CURRENT_DATE.
+    sql: |
+      WITH ref AS (SELECT date_trunc('month', max(order_purchase_timestamp)) AS m FROM olist.orders)
+      ... WHERE o.order_purchase_timestamp >= ref.m - interval '1 month' AND o.order_purchase_timestamp < ref.m
+
+  - term: este año / año actual
+    synonyms: [este año, año en curso, this year, año pasado, last year]
+    definition: El año actual es el de la compra más reciente del dataset (2018); el año pasado es 2017. Nunca uses CURRENT_DATE.
+
+  - term: cliente
+    synonyms: [clientes, compradores, customers, personas que compraron, clientes únicos]
+    definition: Una persona, identificada por customers.customer_unique_id. customer_id cambia en cada pedido, así que NO sirve para contar clientes.
+    sql: COUNT(DISTINCT c.customer_unique_id)
+
+  - term: cliente activo
+    synonyms: [clientes activos, active customers, compradores activos]
+    definition: Cliente único (customer_unique_id) con al menos un pedido entregado (order_status = 'delivered') en el periodo.
+
+  - term: tasa de recompra
+    synonyms: [recompra, clientes recurrentes, repeat purchase rate, fidelización, clientes que repiten]
+    definition: Porcentaje (0 a 100) de clientes únicos (customer_unique_id) con más de un pedido, contando pedidos en cualquier estado.
+    sql: 100.0 * COUNT(*) FILTER (WHERE n_pedidos > 1) / COUNT(*) sobre (customer_unique_id, COUNT(*) AS n_pedidos)
+
+  - term: pedido tardío
+    synonyms: [retraso, entrega tardía, late delivery, pedidos atrasados, llegó tarde, tasa de retraso]
+    definition: Pedido entregado (order_status = 'delivered' y order_delivered_customer_date no nula) con order_delivered_customer_date > order_estimated_delivery_date. La tasa se calcula sobre los pedidos entregados.
+
+  - term: tiempo de entrega
+    synonyms: [días de entrega, delivery time, cuánto tarda, demora]
+    definition: Días con decimales entre order_purchase_timestamp y order_delivered_customer_date, solo para pedidos entregados.
+    sql: EXTRACT(EPOCH FROM o.order_delivered_customer_date - o.order_purchase_timestamp) / 86400
+
+  - term: reseña negativa
+    synonyms: [reseñas malas, clientes insatisfechos, quejas, negative reviews, mala valoración]
+    definition: Reseña con review_score de 1 o 2.
+
+  - term: reseña positiva
+    synonyms: [reseñas buenas, clientes satisfechos, positive reviews, buena valoración]
+    definition: Reseña con review_score de 4 o 5.
+
+  - term: categoría
+    synonyms: [categorías, tipo de producto, category, rubro]
+    definition: Se muestra en inglés (product_category_translation.product_category_name_english) salvo que se pida en portugués. Une products con product_category_translation por product_category_name.
+
+  - term: estado
+    synonyms: [región, provincia, state, UF]
+    definition: Si se habla de lugares, es la sigla del estado de Brasil (customer_state o seller_state). Si se habla de cómo va un pedido, es order_status.
+
+  - term: pedido cancelado
+    synonyms: [cancelaciones, pedidos cancelados, canceled orders, anulados]
+    definition: Pedido con order_status = 'canceled' (con una sola L, en inglés).
+
+  - term: pedido entregado
+    synonyms: [entregas, pedidos completados, delivered orders]
+    definition: Pedido con order_status = 'delivered'.
+
+  - term: flete
+    synonyms: [envío, coste de envío, freight, shipping]
+    definition: order_items.freight_value. No forma parte de las ventas.
+
+  - term: método de pago
+    synonyms: [forma de pago, medio de pago, payment method, tarjeta, boleto]
+    definition: order_payments.payment_type. Un pedido puede tener varios pagos; para contar pedidos por método usa COUNT(DISTINCT order_id).

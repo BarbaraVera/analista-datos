@@ -1,0 +1,220 @@
+# Ejemplos verificados pregunta → SQL para few-shot (RAG).
+# REGLA: ninguna pregunta puede coincidir con evals/dataset.yaml (sería hacer trampa).
+# Se verifican con: uv run python -m scripts.build_index --check-examples
+
+examples:
+  - question: ¿Cuáles fueron las ventas por estado del cliente en 2018?
+    sql: |
+      SELECT c.customer_state, SUM(oi.price) AS ventas
+      FROM olist.orders o
+      JOIN olist.order_items oi ON oi.order_id = o.order_id
+      JOIN olist.customers c ON c.customer_id = o.customer_id
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2019-01-01'
+      GROUP BY c.customer_state
+      ORDER BY ventas DESC
+
+  - question: ¿Cuál es el ticket medio por categoría en 2017?
+    sql: |
+      SELECT t.product_category_name_english AS categoria,
+             SUM(oi.price) / COUNT(DISTINCT o.order_id) AS ticket_medio
+      FROM olist.orders o
+      JOIN olist.order_items oi ON oi.order_id = o.order_id
+      JOIN olist.products p ON p.product_id = oi.product_id
+      JOIN olist.product_category_translation t ON t.product_category_name = p.product_category_name
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01'
+      GROUP BY 1
+      ORDER BY ticket_medio DESC
+
+  - question: ¿Cuáles fueron las ventas del último mes?
+    sql: |
+      WITH ref AS (SELECT date_trunc('month', max(order_purchase_timestamp)) AS m FROM olist.orders)
+      SELECT SUM(oi.price) AS ventas
+      FROM olist.orders o
+      JOIN olist.order_items oi ON oi.order_id = o.order_id
+      CROSS JOIN ref
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= ref.m - interval '1 month'
+        AND o.order_purchase_timestamp < ref.m
+
+  - question: ¿Cuántos clientes únicos compraron en 2017?
+    sql: |
+      SELECT COUNT(DISTINCT c.customer_unique_id) AS clientes
+      FROM olist.orders o
+      JOIN olist.customers c ON c.customer_id = o.customer_id
+      WHERE o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01'
+
+  - question: ¿Cuál es la tasa de recompra por estado del cliente?
+    sql: |
+      WITH por_cliente AS (
+        SELECT c.customer_unique_id, MIN(c.customer_state) AS estado, COUNT(*) AS n_pedidos
+        FROM olist.orders o
+        JOIN olist.customers c ON c.customer_id = o.customer_id
+        GROUP BY c.customer_unique_id
+      )
+      SELECT estado,
+             100.0 * COUNT(*) FILTER (WHERE n_pedidos > 1) / COUNT(*) AS tasa_recompra
+      FROM por_cliente
+      GROUP BY estado
+      ORDER BY tasa_recompra DESC
+
+  - question: ¿Qué porcentaje de pedidos llegó tarde en cada estado del cliente?
+    sql: |
+      SELECT c.customer_state,
+             100.0 * COUNT(*) FILTER (
+               WHERE o.order_delivered_customer_date > o.order_estimated_delivery_date
+             ) / COUNT(*) AS pct_tardios
+      FROM olist.orders o
+      JOIN olist.customers c ON c.customer_id = o.customer_id
+      WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL
+      GROUP BY c.customer_state
+      ORDER BY pct_tardios DESC
+
+  - question: ¿Cuántos pedidos se cancelaron cada mes de 2017?
+    sql: |
+      SELECT EXTRACT(MONTH FROM order_purchase_timestamp)::int AS mes, COUNT(*) AS cancelados
+      FROM olist.orders
+      WHERE order_status = 'canceled'
+        AND order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2018-01-01'
+      GROUP BY 1
+      ORDER BY 1
+
+  - question: ¿Cuáles son los 10 vendedores con más ventas en 2017?
+    sql: |
+      SELECT oi.seller_id, SUM(oi.price) AS ventas
+      FROM olist.order_items oi
+      JOIN olist.orders o ON o.order_id = oi.order_id
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01'
+      GROUP BY oi.seller_id
+      ORDER BY ventas DESC
+      LIMIT 10
+
+  - question: ¿Qué categorías tienen más reseñas negativas en proporción?
+    sql: |
+      WITH resenas AS (
+        SELECT DISTINCT r.review_id, r.order_id, r.review_score, t.product_category_name_english AS categoria
+        FROM olist.order_reviews r
+        JOIN olist.order_items oi ON oi.order_id = r.order_id
+        JOIN olist.products p ON p.product_id = oi.product_id
+        JOIN olist.product_category_translation t ON t.product_category_name = p.product_category_name
+      )
+      SELECT categoria,
+             100.0 * COUNT(*) FILTER (WHERE review_score <= 2) / COUNT(*) AS pct_negativas,
+             COUNT(*) AS resenas
+      FROM resenas
+      GROUP BY categoria
+      HAVING COUNT(*) >= 100
+      ORDER BY pct_negativas DESC
+      LIMIT 10
+
+  - question: ¿Cuál es el flete promedio por categoría de producto?
+    sql: |
+      SELECT t.product_category_name_english AS categoria, AVG(oi.freight_value) AS flete_promedio
+      FROM olist.order_items oi
+      JOIN olist.products p ON p.product_id = oi.product_id
+      JOIN olist.product_category_translation t ON t.product_category_name = p.product_category_name
+      GROUP BY 1
+      ORDER BY flete_promedio DESC
+
+  - question: ¿Cuántos pedidos se pagaron con cada método de pago?
+    sql: |
+      SELECT payment_type, COUNT(DISTINCT order_id) AS pedidos
+      FROM olist.order_payments
+      GROUP BY payment_type
+      ORDER BY pedidos DESC
+
+  - question: ¿Cuál es el tiempo medio de entrega en días por estado del cliente?
+    sql: |
+      SELECT c.customer_state,
+             AVG(EXTRACT(EPOCH FROM o.order_delivered_customer_date - o.order_purchase_timestamp) / 86400) AS dias_entrega
+      FROM olist.orders o
+      JOIN olist.customers c ON c.customer_id = o.customer_id
+      WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL
+      GROUP BY c.customer_state
+      ORDER BY dias_entrega DESC
+
+  - question: ¿Cuánto crecieron las ventas de enero a agosto de 2018 respecto al mismo periodo de 2017?
+    sql: |
+      WITH v AS (
+        SELECT EXTRACT(YEAR FROM o.order_purchase_timestamp)::int AS anio, SUM(oi.price) AS ventas
+        FROM olist.orders o
+        JOIN olist.order_items oi ON oi.order_id = o.order_id
+        WHERE o.order_status = 'delivered'
+          AND EXTRACT(MONTH FROM o.order_purchase_timestamp) BETWEEN 1 AND 8
+          AND EXTRACT(YEAR FROM o.order_purchase_timestamp) IN (2017, 2018)
+        GROUP BY 1
+      )
+      SELECT 100.0 * (MAX(ventas) FILTER (WHERE anio = 2018) / MAX(ventas) FILTER (WHERE anio = 2017) - 1) AS crecimiento_pct
+      FROM v
+
+  - question: ¿Cuáles son las 5 ciudades de clientes con más ventas?
+    sql: |
+      SELECT c.customer_city, SUM(oi.price) AS ventas
+      FROM olist.orders o
+      JOIN olist.order_items oi ON oi.order_id = o.order_id
+      JOIN olist.customers c ON c.customer_id = o.customer_id
+      WHERE o.order_status = 'delivered'
+      GROUP BY c.customer_city
+      ORDER BY ventas DESC
+      LIMIT 5
+
+  - question: ¿Cuántos vendedores hay en cada estado?
+    sql: |
+      SELECT seller_state, COUNT(*) AS vendedores
+      FROM olist.sellers
+      GROUP BY seller_state
+      ORDER BY vendedores DESC
+
+  - question: ¿Cuál es la puntuación media de las reseñas de pedidos tardíos frente a los entregados a tiempo?
+    sql: |
+      SELECT CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date
+                  THEN 'tardío' ELSE 'a tiempo' END AS entrega,
+             AVG(r.review_score) AS puntuacion_media
+      FROM olist.orders o
+      JOIN olist.order_reviews r ON r.order_id = o.order_id
+      WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL
+      GROUP BY 1
+
+  - question: ¿Cuántos clientes activos hubo cada mes de 2017?
+    sql: |
+      SELECT EXTRACT(MONTH FROM o.order_purchase_timestamp)::int AS mes,
+             COUNT(DISTINCT c.customer_unique_id) AS clientes_activos
+      FROM olist.orders o
+      JOIN olist.customers c ON c.customer_id = o.customer_id
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01'
+      GROUP BY 1
+      ORDER BY 1
+
+  - question: ¿Qué productos de la categoría watches_gifts se vendieron más este año?
+    sql: |
+      WITH ref AS (SELECT EXTRACT(YEAR FROM max(order_purchase_timestamp))::int AS anio FROM olist.orders)
+      SELECT oi.product_id, COUNT(*) AS unidades, SUM(oi.price) AS ventas
+      FROM olist.order_items oi
+      JOIN olist.orders o ON o.order_id = oi.order_id
+      JOIN olist.products p ON p.product_id = oi.product_id
+      JOIN olist.product_category_translation t ON t.product_category_name = p.product_category_name
+      CROSS JOIN ref
+      WHERE o.order_status = 'delivered'
+        AND t.product_category_name_english = 'watches_gifts'
+        AND EXTRACT(YEAR FROM o.order_purchase_timestamp) = ref.anio
+      GROUP BY oi.product_id
+      ORDER BY ventas DESC
+      LIMIT 10
+
+  - question: ¿Cuál es el número medio de cuotas por método de pago?
+    sql: |
+      SELECT payment_type, AVG(payment_installments) AS cuotas_medias
+      FROM olist.order_payments
+      GROUP BY payment_type
+      ORDER BY cuotas_medias DESC
+
+  - question: ¿Cuántos pedidos entregados hubo por año?
+    sql: |
+      SELECT EXTRACT(YEAR FROM order_purchase_timestamp)::int AS anio, COUNT(*) AS pedidos_entregados
+      FROM olist.orders
+      WHERE order_status = 'delivered'
+      GROUP BY 1
+      ORDER BY 1

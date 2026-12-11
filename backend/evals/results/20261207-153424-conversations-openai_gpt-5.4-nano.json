@@ -1,0 +1,508 @@
+{
+  "summary": {
+    "model": "openai:gpt-5.4-nano",
+    "runs": 3,
+    "followup_accuracy": 95.8,
+    "ambiguous_asked": 95.8
+  },
+  "followups": [
+    {
+      "id": "c01",
+      "run": 1,
+      "correct": true,
+      "rewritten": "¿Cuántos pedidos hubo en 2018?",
+      "sql": "SELECT COUNT(*) AS pedidos_2018\nFROM olist.orders\nWHERE order_purchase_timestamp >= '2018-01-01'\n  AND order_purchase_timestamp < '2019-01-01'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c02",
+      "run": 1,
+      "correct": true,
+      "rewritten": "¿Cuáles fueron las ventas de 2017 por trimestre, incluyendo el número de trimestre?",
+      "sql": "WITH v AS (\n  SELECT\n    date_part('quarter', o.order_purchase_timestamp)::int AS trimestre,\n    SUM(oi.price) AS ventas\n  FROM olist.orders o\n  JOIN olist.order_items oi ON oi.order_id = o.order_id\n  WHERE o.order_status = 'delivered'\n    AND o.order_purchase_timestamp >= '2017-01-01'\n    AND o.order_purchase_timestamp < '2018-01-01'\n  GROUP BY 1\n)\nSELECT\n  trimestre,\n  ventas\nFROM v\nORDER BY trimestre\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c03",
+      "run": 1,
+      "correct": true,
+      "rewritten": "¿Cuántos clientes únicos hay en el estado de RJ?",
+      "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS clientes_unicos\nFROM olist.customers c\nWHERE c.customer_state = 'RJ'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c04",
+      "run": 1,
+      "correct": true,
+      "rewritten": "¿Cuál es el puntaje medio de las reseñas solo de los pedidos tardíos?",
+      "sql": "SELECT AVG(r.review_score) AS puntuacion_media_tardios\nFROM olist.orders o\nJOIN olist.order_reviews r ON r.order_id = o.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_delivered_customer_date > o.order_estimated_delivery_date\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c05",
+      "run": 1,
+      "correct": true,
+      "rewritten": "¿Cuántos pedidos se pagaron con tarjeta de crédito?",
+      "sql": "SELECT COUNT(DISTINCT op.order_id) AS pedidos\nFROM olist.order_payments op\nWHERE op.payment_type = 'credit_card'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c06",
+      "run": 1,
+      "correct": true,
+      "rewritten": "¿Cuáles fueron las ventas de cada mes de 2017 en la categoría health_beauty, con el número de mes?",
+      "sql": "SELECT EXTRACT(MONTH FROM o.order_purchase_timestamp)::int AS mes,\n       SUM(oi.price) AS ventas\nFROM olist.orders o\nJOIN olist.order_items oi ON oi.order_id = o.order_id\nJOIN olist.products p ON p.product_id = oi.product_id\nJOIN olist.product_category_translation pct\n  ON pct.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\n  AND pct.product_category_name_english = 'health_beauty'\n  AND o.order_purchase_timestamp >= '2017-01-01'\n  AND o.order_purchase_timestamp < '2018-01-01'\nGROUP BY 1\nORDER BY 1\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c07",
+      "run": 1,
+      "correct": true,
+      "rewritten": "¿Cuál es el tiempo medio de entrega en días para clientes del estado AM?",
+      "sql": "SELECT c.customer_state,\n       AVG(EXTRACT(EPOCH FROM (o.order_delivered_customer_date - o.order_purchase_timestamp)) / 86400) AS tiempo_medio_entrega_dias\nFROM olist.orders o\nJOIN olist.customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state = 'AM'\n  AND o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY c.customer_state\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c08",
+      "run": 1,
+      "correct": false,
+      "rewritten": "¿Cuál de ellos tiene más ventas?",
+      "sql": "SELECT 'TODO' AS elemento, SUM(oi.price) AS ventas\nFROM olist.orders o\nJOIN olist.order_items oi ON oi.order_id = o.order_id\nWHERE o.order_status = 'delivered'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c01",
+      "run": 2,
+      "correct": true,
+      "rewritten": "¿Cuántos pedidos hubo en 2018?",
+      "sql": "SELECT COUNT(*) AS pedidos_2018\nFROM olist.orders\nWHERE olist.orders.order_purchase_timestamp >= '2018-01-01'\n  AND olist.orders.order_purchase_timestamp < '2019-01-01'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c02",
+      "run": 2,
+      "correct": true,
+      "rewritten": "¿Cuáles fueron las ventas de 2017 por trimestre, devolviendo el número de trimestre?",
+      "sql": "SELECT\n  (EXTRACT(QUARTER FROM o.order_purchase_timestamp))::int AS trimestre,\n  SUM(oi.price) AS ventas\nFROM olist.orders o\nJOIN olist.order_items oi ON oi.order_id = o.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_purchase_timestamp >= '2017-01-01'::timestamp\n  AND o.order_purchase_timestamp <  '2018-01-01'::timestamp\nGROUP BY 1\nORDER BY 1\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c03",
+      "run": 2,
+      "correct": true,
+      "rewritten": "¿Cuántos clientes únicos hay en el estado de RJ?",
+      "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS clientes_unicos\nFROM olist.customers c\nWHERE c.customer_state = 'RJ'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c04",
+      "run": 2,
+      "correct": true,
+      "rewritten": "¿Cuál es el puntaje medio de las reseñas solo de los pedidos tardíos?",
+      "sql": "SELECT AVG(r.review_score) AS puntuacion_media_tardios\nFROM olist.orders o\nJOIN olist.order_reviews r ON r.order_id = o.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_delivered_customer_date > o.order_estimated_delivery_date\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c05",
+      "run": 2,
+      "correct": true,
+      "rewritten": "¿Cuántos pedidos se pagaron con tarjeta de crédito?",
+      "sql": "SELECT COUNT(DISTINCT op.order_id) AS pedidos\nFROM olist.order_payments op\nWHERE op.payment_type = 'credit_card'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c06",
+      "run": 2,
+      "correct": true,
+      "rewritten": "¿Cuáles fueron las ventas de cada mes de 2017, con el número de mes, solo de la categoría health_beauty?",
+      "sql": "SELECT EXTRACT(MONTH FROM o.order_purchase_timestamp)::int AS mes,\n       SUM(oi.price) AS ventas\nFROM olist.orders o\nJOIN olist.order_items oi ON oi.order_id = o.order_id\nJOIN olist.products p ON p.product_id = oi.product_id\nJOIN olist.product_category_translation pct\n  ON pct.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\n  AND o.order_purchase_timestamp >= '2017-01-01'::timestamp\n  AND o.order_purchase_timestamp < '2018-01-01'::timestamp\n  AND pct.product_category_name_english = 'health_beauty'\nGROUP BY 1\nORDER BY 1\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c07",
+      "run": 2,
+      "correct": true,
+      "rewritten": "¿Cuál es el tiempo medio de entrega en días para clientes del estado AM?",
+      "sql": "SELECT c.customer_state AS estado_cliente,\n       AVG(EXTRACT(EPOCH FROM (o.order_delivered_customer_date - o.order_purchase_timestamp)) / 86400.0) AS tiempo_medio_entrega_dias\nFROM olist.orders o\nJOIN olist.customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state = 'AM'\n  AND o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY c.customer_state\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c08",
+      "run": 2,
+      "correct": true,
+      "rewritten": "¿Cuál de los vendedores tiene más ventas?",
+      "sql": "SELECT\n  oi.seller_id,\n  SUM(oi.price) AS ventas\nFROM olist.order_items oi\nJOIN olist.orders o ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY oi.seller_id\nORDER BY ventas DESC\nLIMIT 1",
+      "status": "answered"
+    },
+    {
+      "id": "c01",
+      "run": 3,
+      "correct": true,
+      "rewritten": "¿Cuántos pedidos hubo en 2018?",
+      "sql": "SELECT COUNT(*) AS pedidos_2018\nFROM olist.orders\nWHERE order_purchase_timestamp >= '2018-01-01'\n  AND order_purchase_timestamp < '2019-01-01'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c02",
+      "run": 3,
+      "correct": true,
+      "rewritten": "¿Cuáles fueron las ventas de 2017 por trimestre? (Devuelve el número de trimestre).",
+      "sql": "WITH v AS (\n  SELECT\n    EXTRACT(YEAR FROM o.order_purchase_timestamp)::int AS anio,\n    EXTRACT(QUARTER FROM o.order_purchase_timestamp)::int AS trimestre,\n    SUM(oi.price) AS ventas\n  FROM olist.orders o\n  JOIN olist.order_items oi ON oi.order_id = o.order_id\n  WHERE o.order_status = 'delivered'\n    AND o.order_purchase_timestamp >= '2017-01-01'::timestamp\n    AND o.order_purchase_timestamp <  '2018-01-01'::timestamp\n  GROUP BY 1, 2\n)\nSELECT\n  trimestre,\n  ventas\nFROM v\nORDER BY trimestre\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c03",
+      "run": 3,
+      "correct": true,
+      "rewritten": "¿Cuántos clientes únicos hay en el estado de RJ?",
+      "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS clientes_unicos\nFROM olist.customers c\nWHERE c.customer_state = 'RJ'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c04",
+      "run": 3,
+      "correct": true,
+      "rewritten": "¿Cuál es el puntaje medio de las reseñas solo de los pedidos tardíos?",
+      "sql": "SELECT AVG(r.review_score) AS puntuacion_media\nFROM olist.orders o\nJOIN olist.order_reviews r ON r.order_id = o.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_delivered_customer_date > o.order_estimated_delivery_date\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c05",
+      "run": 3,
+      "correct": true,
+      "rewritten": "¿Cuántos pedidos se pagaron con tarjeta de crédito?",
+      "sql": "SELECT COUNT(DISTINCT op.order_id) AS pedidos\nFROM olist.order_payments op\nWHERE op.payment_type = 'credit_card'\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c06",
+      "run": 3,
+      "correct": true,
+      "rewritten": "¿Cuáles fueron las ventas de cada mes de 2017 solo de la categoría health_beauty, con el número de mes?",
+      "sql": "WITH ventas_mensuales AS (\n  SELECT\n    EXTRACT(MONTH FROM o.order_purchase_timestamp)::int AS mes,\n    SUM(oi.price) AS ventas\n  FROM olist.orders o\n  JOIN olist.order_items oi ON oi.order_id = o.order_id\n  JOIN olist.products p ON p.product_id = oi.product_id\n  JOIN olist.product_category_translation pct\n    ON pct.product_category_name = p.product_category_name\n   AND pct.product_category_name_english = 'health_beauty'\n  WHERE o.order_status = 'delivered'\n    AND o.order_purchase_timestamp >= '2017-01-01'\n    AND o.order_purchase_timestamp < '2018-01-01'\n  GROUP BY 1\n)\nSELECT mes, ventas\nFROM ventas_mensuales\nORDER BY mes\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c07",
+      "run": 3,
+      "correct": true,
+      "rewritten": "¿Cuál es el tiempo medio de entrega en días para clientes del estado AM?",
+      "sql": "SELECT c.customer_state,\n       AVG(EXTRACT(EPOCH FROM (o.order_delivered_customer_date - o.order_purchase_timestamp)) / 86400) AS dias_entrega\nFROM olist.orders o\nJOIN olist.customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state = 'AM'\n  AND o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY c.customer_state\nLIMIT 1000",
+      "status": "answered"
+    },
+    {
+      "id": "c08",
+      "run": 3,
+      "correct": true,
+      "rewritten": "¿Cuál de los vendedores tiene más ventas?",
+      "sql": "SELECT oi.seller_id, SUM(oi.price) AS ventas\nFROM olist.order_items oi\nJOIN olist.orders o ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY oi.seller_id\nORDER BY ventas DESC\nLIMIT 1",
+      "status": "answered"
+    }
+  ],
+  "ambiguous": [
+    {
+      "id": "a01",
+      "run": 1,
+      "asked": true,
+      "clarifying_question": "¿“Mejor vendedor” según qué métrica quieres?",
+      "options": [
+        "Por ventas (ingresos) = suma de oi.price en pedidos con order_status='delivered'",
+        "Por número de pedidos entregados en los que participa el vendedor (seller_id)",
+        "Por ticket medio del vendedor = ventas del vendedor / pedidos entregados del vendedor"
+      ],
+      "question": "¿Cuál es el mejor vendedor?"
+    },
+    {
+      "id": "a02",
+      "run": 1,
+      "asked": true,
+      "clarifying_question": "Cuando dices “más valiosos”, ¿con qué métrica quieres ranking?",
+      "options": [
+        "Por ventas totales (importe sumando oi.price)",
+        "Por número de pedidos entregados",
+        "Por gasto total en pedidos con estado delivered (ventas)",
+        "Por valor promedio por pedido (ventas / pedidos)"
+      ],
+      "question": "¿Qué clientes son los más valiosos?"
+    },
+    {
+      "id": "a03",
+      "run": 1,
+      "asked": true,
+      "clarifying_question": "Cuando dices “peor estado”, ¿peor según qué métrica quieres?",
+      "options": [
+        "Menor % de pedidos entregados (order_status='delivered')",
+        "Más pedidos cancelados (order_status='canceled')",
+        "Menor valoración media (promedio de review_score)",
+        "Mayor % de reseñas negativas (review_score 1 o 2)"
+      ],
+      "question": "¿Cuál es el peor estado?"
+    },
+    {
+      "id": "a04",
+      "run": 1,
+      "asked": false,
+      "clarifying_question": null,
+      "options": null,
+      "question": "Compara 2017 con 2018."
+    },
+    {
+      "id": "a05",
+      "run": 1,
+      "asked": true,
+      "clarifying_question": "Cuando dices “¿cómo va el negocio?”, ¿qué métrica/periodo quieres ver?",
+      "options": [
+        "Ventas (ingresos) y ticket medio del dataset completo",
+        "Ventas y pedidos entregados del último mes disponible",
+        "Clientes activos (con al menos 1 entrega) y tasa de reseñas positivas",
+        "Evolución mensual 2017-2018 de ventas y pedidos entregados"
+      ],
+      "question": "¿Cómo va el negocio?"
+    },
+    {
+      "id": "a06",
+      "run": 1,
+      "asked": true,
+      "clarifying_question": "Cuando dices “producto más importante”, ¿con qué métrica lo definimos?",
+      "options": [
+        "Más vendido por ventas (revenue)",
+        "Más vendido por número de unidades (cantidad de ítems)",
+        "Producto con mayor ticket promedio por pedido donde aparece",
+        "Producto con mejor calificación promedio (review_score)"
+      ],
+      "question": "¿Qué producto es el más importante?"
+    },
+    {
+      "id": "a07",
+      "run": 1,
+      "asked": true,
+      "clarifying_question": "Cuando dices “qué tal funcionan los vendedores”, ¿qué métrica quieres evaluar?",
+      "options": [
+        "Por ventas (ingresos) de los ítems entregados",
+        "Por número de pedidos entregados que gestionaron (seller_id)",
+        "Por reseñas: promedio de review_score asociado al vendedor",
+        "Por margen: ventas menos flete (freight_value) de los ítems entregados"
+      ],
+      "question": "¿Qué tal funcionan los vendedores?"
+    },
+    {
+      "id": "a08",
+      "run": 1,
+      "asked": true,
+      "clarifying_question": "Cuando dices “mejor categoría”, ¿con qué métrica quieres ranking?",
+      "options": [
+        "Más ticket medio (AOV)",
+        "Más ventas (importe total de items)",
+        "Mejor reputación: mayor % de reseñas positivas (4 o 5)",
+        "Mejor tasa de recompra (clientes que repiten)"
+      ],
+      "question": "¿Cuál es la mejor categoría?"
+    },
+    {
+      "id": "a01",
+      "run": 2,
+      "asked": true,
+      "clarifying_question": "¿Qué entiendes por “mejor vendedor” en este análisis?",
+      "options": [
+        "Por ventas (ingresos) totales (ventas = suma de order_items.price en pedidos 'delivered')",
+        "Por número de pedidos entregados en los que participa (cantidad de order_id con 'delivered')",
+        "Por ticket medio por pedido entregado (ventas / pedidos entregados)",
+        "Por mayor número de clientes únicos a los que vende (clientes únicos compran)"
+      ],
+      "question": "¿Cuál es el mejor vendedor?"
+    },
+    {
+      "id": "a02",
+      "run": 2,
+      "asked": true,
+      "clarifying_question": "¿A qué te refieres con “más valiosos” para los clientes?",
+      "options": [
+        "Por ventas totales (suma de oi.price) de sus pedidos",
+        "Por número de pedidos (frecuencia de compra)",
+        "Por valor promedio por pedido (ventas totales / nº de pedidos)",
+        "Por más compras y mayor valoración (combinar nº de pedidos + reseñas 4-5)"
+      ],
+      "question": "¿Qué clientes son los más valiosos?"
+    },
+    {
+      "id": "a03",
+      "run": 2,
+      "asked": true,
+      "clarifying_question": "¿Qué significa “peor estado” en tu caso?",
+      "options": [
+        "Por mayor porcentaje de reseñas negativas (review_score 1-2)",
+        "Por peor desempeño de entrega: mayor % de pedidos entregados tarde (entrega > estimada)",
+        "Por menor satisfacción/valoración promedio (menor review_score promedio)",
+        "Por mayor tasa de cancelación (mayor % de pedidos cancelados)"
+      ],
+      "question": "¿Cuál es el peor estado?"
+    },
+    {
+      "id": "a04",
+      "run": 2,
+      "asked": true,
+      "clarifying_question": "¿Qué quieres comparar entre 2017 y 2018?",
+      "options": [
+        "Ventas (importe de order_items)",
+        "Número de pedidos",
+        "Clientes únicos (customer_unique_id)",
+        "Tasa de recompra (según definición de negocio)"
+      ],
+      "question": "Compara 2017 con 2018."
+    },
+    {
+      "id": "a05",
+      "run": 2,
+      "asked": true,
+      "clarifying_question": "Cuando dices “¿Cómo va el negocio?”, ¿qué KPI quieres ver principalmente?",
+      "options": [
+        "Ventas (ingresos) del periodo más reciente y su variación vs el periodo anterior",
+        "Pedidos entregados (y su variación) y ticket medio (AOV)",
+        "Clientes activos (compradores con pedido entregado) y tasa de recompra",
+        "Reseñas: % reseñas positivas (4-5) y evolución en el tiempo"
+      ],
+      "question": "¿Cómo va el negocio?"
+    },
+    {
+      "id": "a06",
+      "run": 2,
+      "asked": true,
+      "clarifying_question": "¿Qué significa “más importante” para ti?",
+      "options": [
+        "Por ventas ($BRL) (Ventas = suma de oi.price de pedidos delivered)",
+        "Por unidades vendidas (número de ítems en order_items)",
+        "Por ticket promedio del producto (ventas / pedidos que lo incluyen, en delivered)",
+        "Por reseñas: mayor promedio de review_score (para pedidos con reseña)"
+      ],
+      "question": "¿Qué producto es el más importante?"
+    },
+    {
+      "id": "a07",
+      "run": 2,
+      "asked": true,
+      "clarifying_question": "¿Qué métrica quieres para “qué tal funcionan los vendedores” (y en qué periodo)?",
+      "options": [
+        "Ventas (ingresos) de vendedores: SUM(price) en pedidos entregados por order_purchase_timestamp",
+        "Desempeño por volumen: # de pedidos entregados por vendedor",
+        "Calidad: % de pedidos con review_score >= 4 (requiere reseñas) por vendedor",
+        "Mix de cobro: distribución de payment_type por vendedor (delivery-filter o no)"
+      ],
+      "question": "¿Qué tal funcionan los vendedores?"
+    },
+    {
+      "id": "a08",
+      "run": 2,
+      "asked": true,
+      "clarifying_question": "¿Qué significa “mejor” para tu caso?",
+      "options": [
+        "Más ventas (importe)",
+        "Más pedidos (cantidad de órdenes)",
+        "Mayor ticket medio (AOV)",
+        "Mejor valoración (mayor % de reseñas positivas)"
+      ],
+      "question": "¿Cuál es la mejor categoría?"
+    },
+    {
+      "id": "a01",
+      "run": 3,
+      "asked": true,
+      "clarifying_question": "Cuando dices “mejor vendedor”, ¿en qué métrica quieres basarte?",
+      "options": [
+        "Por ventas (ingresos) en BRL en pedidos entregados",
+        "Por número de pedidos en los que el vendedor figura (ítems) en pedidos entregados",
+        "Por ticket medio del vendedor (ventas / pedidos entregados)"
+      ],
+      "question": "¿Cuál es el mejor vendedor?"
+    },
+    {
+      "id": "a02",
+      "run": 3,
+      "asked": true,
+      "clarifying_question": "Cuando dices “más valiosos”, ¿lo medimos como…?",
+      "options": [
+        "Por total gastado (ventas) en el periodo",
+        "Por número de pedidos (frecuencia) en el periodo",
+        "Por valor promedio por pedido (ticket medio)",
+        "Por clientes activos con más ventas (solo entregados)"
+      ],
+      "question": "¿Qué clientes son los más valiosos?"
+    },
+    {
+      "id": "a03",
+      "run": 3,
+      "asked": true,
+      "clarifying_question": "¿Qué significa “peor estado” para ti?",
+      "options": [
+        "Más pedidos cancelados (order_status='canceled')",
+        "Peor satisfacción: mayor % de reseñas negativas (review_score 1-2)",
+        "Peor desempeño de entrega: mayor % de pedidos entregados tarde (order_delivered_customer_date > order_estimated_delivery_date)",
+        "Menor calidad general: menor puntuación media (AVG(review_score))"
+      ],
+      "question": "¿Cuál es el peor estado?"
+    },
+    {
+      "id": "a04",
+      "run": 3,
+      "asked": true,
+      "clarifying_question": "¿Qué quieres comparar exactamente entre 2017 y 2018?",
+      "options": [
+        "Ventas (importe total de los ítems) de pedidos entregados",
+        "Número de pedidos",
+        "Clientes únicos que compraron",
+        "Tasa de recompra (repeat purchase rate)"
+      ],
+      "question": "Compara 2017 con 2018."
+    },
+    {
+      "id": "a05",
+      "run": 3,
+      "asked": true,
+      "clarifying_question": "¿Cómo quieres medir “¿cómo va el negocio?” (en el periodo completo del dataset)?",
+      "options": [
+        "Ventas (ingresos) total y ticket medio",
+        "Pedidos (número de órdenes) totales y tasa de entrega (delivered)",
+        "Clientes activos (únicos con pedido entregado) y % de recompra",
+        "Reseñas: % de reseñas positivas y promedio de review_score"
+      ],
+      "question": "¿Cómo va el negocio?"
+    },
+    {
+      "id": "a06",
+      "run": 3,
+      "asked": true,
+      "clarifying_question": "¿Qué significa “más importante” para ti en este contexto?",
+      "options": [
+        "Por ventas (ingresos) en BRL",
+        "Por número de unidades vendidas (cantidad de ítems)",
+        "Por margen/profit (si no está disponible, por ingreso − flete)",
+        "Por impacto en clientes únicos (cuántos clientes compraron ese producto)"
+      ],
+      "question": "¿Qué producto es el más importante?"
+    },
+    {
+      "id": "a07",
+      "run": 3,
+      "asked": true,
+      "clarifying_question": "Cuando dices “¿qué tal funcionan los vendedores?”, ¿cómo quieres medir el desempeño?",
+      "options": [
+        "Por ventas (ingresos) totales de cada vendedor en pedidos entregados",
+        "Por número de pedidos entregados de cada vendedor",
+        "Por satisfacción: % de pedidos entregados con reseña (y promedio de review_score)"
+      ],
+      "question": "¿Qué tal funcionan los vendedores?"
+    },
+    {
+      "id": "a08",
+      "run": 3,
+      "asked": true,
+      "clarifying_question": "¿Con qué criterio quieres definir “mejor categoría”?",
+      "options": [
+        "Mayor ticket medio (AOV) con pedidos entregados",
+        "Más unidades vendidas (cantidad de ítems)",
+        "Más ventas totales (importe de ítems)",
+        "Mejor tasa de reseñas positivas (4-5)"
+      ],
+      "question": "¿Cuál es la mejor categoría?"
+    }
+  ]
+}

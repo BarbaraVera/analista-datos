@@ -1,0 +1,97 @@
+# Catálogo de datos: qué significa cada tabla y columna.
+# Lo que no está aquí (tipos, claves, valores posibles) se lee automáticamente de la base.
+
+context: |
+  Datos reales anonimizados del marketplace brasileño Olist.
+  Las compras van del 2016-09-04 al 2018-10-17; desde septiembre de 2018 casi no hay datos.
+  "Hoy" es la fecha de la última compra del dataset, NUNCA la fecha actual del sistema:
+  no uses CURRENT_DATE ni now().
+  Importes en reales brasileños (BRL). Los estados son siglas de Brasil (SP = São Paulo, RJ = Río de Janeiro…).
+
+# Relaciones que no son claves foráneas en la base (se usan para completar los JOIN).
+relations:
+  - [products, product_category_translation]
+
+tables:
+  orders:
+    description: Un pedido de un cliente. Es la tabla central.
+    columns:
+      order_id: Identificador del pedido.
+      customer_id: Cliente de ESTE pedido. Es distinto en cada pedido, aunque sea la misma persona; para contar personas usa customers.customer_unique_id.
+      order_status: Estado del pedido. 'delivered' = entregado; 'canceled' = cancelado (con una sola L).
+      order_purchase_timestamp: Fecha y hora de la compra. Es la fecha que se usa para atribuir un pedido a un día, mes o año.
+      order_approved_at: Fecha de aprobación del pago.
+      order_delivered_carrier_date: Fecha de entrega a la transportista.
+      order_delivered_customer_date: Fecha de entrega al cliente. Nula si no se entregó.
+      order_estimated_delivery_date: Fecha de entrega estimada que se prometió al cliente.
+
+  order_items:
+    description: Ítems (líneas) de cada pedido. Un pedido puede tener varios ítems, incluso del mismo producto.
+    columns:
+      order_item_id: Número de línea dentro del pedido (1, 2, 3…).
+      product_id: Producto vendido.
+      seller_id: Vendedor que vende ese ítem.
+      shipping_limit_date: Fecha límite para que el vendedor despache.
+      price: Precio del ítem, SIN flete.
+      freight_value: Coste del flete del ítem.
+
+  order_payments:
+    description: Pagos de cada pedido. Un pedido puede pagarse con varios métodos (varias filas).
+    columns:
+      payment_sequential: Número de pago dentro del pedido.
+      payment_type: Método de pago (credit_card = tarjeta de crédito, boleto = boleto bancario, voucher = cupón, debit_card = tarjeta de débito).
+      payment_installments: Número de cuotas.
+      payment_value: Importe pagado. Incluye el flete; no usar para calcular ventas.
+
+  order_reviews:
+    description: Reseña que el cliente deja tras el pedido.
+    columns:
+      review_id: Identificador de la reseña (no es único en el dataset).
+      review_score: Puntuación de 1 a 5.
+      review_comment_title: Título del comentario (en portugués, casi siempre vacío).
+      review_comment_message: Texto del comentario (en portugués).
+      review_creation_date: Fecha en que se envió la encuesta.
+      review_answer_timestamp: Fecha en que el cliente respondió.
+
+  customers:
+    description: Cliente asociado a cada pedido (una fila por pedido).
+    columns:
+      customer_id: Identificador por pedido (se une con orders.customer_id).
+      customer_unique_id: Identificador real de la persona. Úsalo para contar clientes o detectar recompras.
+      customer_zip_code_prefix: Primeros 5 dígitos del código postal.
+      customer_city: Ciudad, en minúsculas y sin tildes (ej. 'sao paulo').
+      customer_state: Estado (sigla de 2 letras).
+
+  sellers:
+    description: Vendedores del marketplace.
+    columns:
+      seller_zip_code_prefix: Primeros 5 dígitos del código postal.
+      seller_city: Ciudad, en minúsculas.
+      seller_state: Estado (sigla de 2 letras).
+
+  products:
+    description: Catálogo de productos.
+    columns:
+      product_category_name: Categoría en portugués. Para mostrarla en inglés, une con product_category_translation.
+      product_name_length: Longitud del nombre del producto (caracteres).
+      product_description_length: Longitud de la descripción (caracteres).
+      product_photos_qty: Número de fotos.
+      product_weight_g: Peso en gramos.
+      product_length_cm: Largo en cm.
+      product_height_cm: Alto en cm.
+      product_width_cm: Ancho en cm.
+
+  product_category_translation:
+    description: Traducción al inglés del nombre de cada categoría.
+    columns:
+      product_category_name: Nombre en portugués (se une con products.product_category_name).
+      product_category_name_english: Nombre en inglés (ej. 'health_beauty', 'bed_bath_table').
+
+  geolocation:
+    description: Coordenadas por código postal. Hay varias filas por código postal; agrega antes de unir.
+    columns:
+      geolocation_zip_code_prefix: Primeros 5 dígitos del código postal.
+      geolocation_lat: Latitud.
+      geolocation_lng: Longitud.
+      geolocation_city: Ciudad.
+      geolocation_state: Estado.
